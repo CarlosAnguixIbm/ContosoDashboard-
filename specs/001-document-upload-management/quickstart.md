@@ -13,6 +13,7 @@
 1. Configure `ConnectionStrings:DefaultConnection` for LocalDB.
 2. Configure `DocumentStorage:RootPath` to a directory outside `wwwroot`.
 3. Configure `MalwareScanning:ExecutablePath`, `Timeout`, and retry settings. Do not configure a remote/cloud scanner for the offline workflow.
+   The default configuration uses `C:\Program Files\Windows Defender\MpCmdRun.exe`.
 4. Run the application from the repository root:
 
    ```powershell
@@ -39,6 +40,27 @@ Expected outcome:
 - Build succeeds without warnings promoted by the repository's build configuration.
 - Unit, integration, component, and contract tests pass.
 - Upload rollback, scan retry, authorization, pagination, deletion, sharing, and reporting tests are included.
+
+## Migration and clean training database reset
+
+The application uses EF Core migrations for document schema changes. On a clean
+training workstation, run:
+
+```powershell
+dotnet tool restore
+dotnet ef database update --project ContosoDashboard/ContosoDashboard.csproj
+```
+
+The application also applies pending migrations at startup. The previous
+`EnsureCreated()` behavior cannot add document tables to an existing database.
+For a disposable training database, stop the application and reset it with:
+
+```powershell
+dotnet ef database drop --project ContosoDashboard/ContosoDashboard.csproj --force
+dotnet ef database update --project ContosoDashboard/ContosoDashboard.csproj
+```
+
+The reset removes all training data and is not suitable for production data.
 
 ## Manual scenarios
 

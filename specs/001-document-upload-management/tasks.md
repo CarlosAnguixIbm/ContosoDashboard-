@@ -17,10 +17,10 @@
 
 **Purpose**: Establish the smallest application and configuration baseline needed for the feature.
 
-- [ ] T001 Create `ContosoDashboard.sln` at repository root and add `ContosoDashboard/ContosoDashboard.csproj` to it.
-- [ ] T002 [P] Add document storage and scanner settings to `ContosoDashboard/appsettings.json` and `ContosoDashboard/appsettings.Development.json`, including `DocumentStorage:RootPath`, `MalwareScanning:ExecutablePath`, `MalwareScanning:Timeout`, and retry interval settings.
-- [ ] T003 [P] Add a document navigation entry to `ContosoDashboard/Shared/NavMenu.razor`.
-- [ ] T004 [P] Add shared document status and feedback styles to `ContosoDashboard/wwwroot/css/site.css`.
+- [X] T001 Create `ContosoDashboard.sln` at repository root and add `ContosoDashboard/ContosoDashboard.csproj` to it.
+- [X] T002 [P] Add document storage and scanner settings to `ContosoDashboard/appsettings.json` and `ContosoDashboard/appsettings.Development.json`, including `DocumentStorage:RootPath`, `MalwareScanning:ExecutablePath`, `MalwareScanning:Timeout`, and retry interval settings.
+- [X] T003 [P] Add a document navigation entry to `ContosoDashboard/Shared/NavMenu.razor`.
+- [X] T004 [P] Add shared document status and feedback styles to `ContosoDashboard/wwwroot/css/site.css`.
 
 ---
 
@@ -30,13 +30,13 @@
 
 **CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T005 Add `DocumentStorageOptions` and `MalwareScanningOptions` configuration classes in `ContosoDashboard/Services/DocumentOptions.cs`.
-- [ ] T006 Add `IFileStorageService` with generated-key write, read, delete, and existence operations in `ContosoDashboard/Services/IFileStorageService.cs`.
-- [ ] T007 Implement `LocalFileStorageService` with safe generated relative paths and a root outside `wwwroot` in `ContosoDashboard/Services/LocalFileStorageService.cs`.
-- [ ] T008 Add `IMalwareScanner` with typed transient and terminal scan outcomes in `ContosoDashboard/Services/IMalwareScanner.cs`.
-- [ ] T009 Implement the initial `LocalMalwareScanner` adapter in `ContosoDashboard/Services/LocalMalwareScanner.cs`, invoking configured `MpCmdRun.exe` with arguments `-Scan -ScanType 3 -File <path> -DisableRemediation`.
-- [ ] T010 Add shared document request/result DTOs and validation helpers in `ContosoDashboard/Services/DocumentContracts.cs`.
-- [ ] T011 Register options, storage, scanner, and document service dependencies in `ContosoDashboard/Program.cs`.
+- [X] T005 Add `DocumentStorageOptions` and `MalwareScanningOptions` configuration classes in `ContosoDashboard/Services/DocumentOptions.cs`.
+- [X] T006 Add `IFileStorageService` with generated-key write, read, delete, and existence operations in `ContosoDashboard/Services/IFileStorageService.cs`.
+- [X] T007 Implement `LocalFileStorageService` with safe generated relative paths and a root outside `wwwroot` in `ContosoDashboard/Services/LocalFileStorageService.cs`.
+- [X] T008 Add `IMalwareScanner` with typed transient and terminal scan outcomes in `ContosoDashboard/Services/IMalwareScanner.cs`.
+- [X] T009 Implement the initial `LocalMalwareScanner` adapter in `ContosoDashboard/Services/LocalMalwareScanner.cs`, invoking configured `MpCmdRun.exe` with arguments `-Scan -ScanType 3 -File <path> -DisableRemediation`.
+- [X] T010 Add shared document request/result DTOs and validation helpers in `ContosoDashboard/Services/DocumentContracts.cs`.
+- [X] T011 Register options, storage, scanner, and document service dependencies in `ContosoDashboard/Program.cs`.
 
 **Checkpoint**: Foundation ready - user story implementation can now begin.
 
@@ -50,18 +50,18 @@
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] Add `Document`, `DocumentTag`, `DocumentTask`, `DocumentShare`, and `DocumentActivity` entities with constraints from `data-model.md` (`Document.DocumentId`, `Document.Title`, `Document.Description`, `Document.Category`, `Document.OriginalFileName`, `Document.StorageKey`, `Document.ContentType`, `Document.DetectedContentType`, `Document.FileExtension`, `Document.SizeBytes`, `Document.UploadedByUserId`, `Document.UploadedAtUtc`, `Document.UpdatedAtUtc`, `Document.ProjectId`, `Document.ScanStatus`, `Document.ScanAttemptCount`, `Document.NextScanAttemptAtUtc`, `Document.LastScanError`, `DocumentTag.DocumentTagId`, `DocumentTag.DocumentId`, `DocumentTag.Tag`, `DocumentTask.DocumentId`, `DocumentTask.TaskId`, `DocumentShare.DocumentShareId`, `DocumentShare.DocumentId`, `DocumentShare.SharedByUserId`, `DocumentShare.RecipientUserId`, `DocumentShare.RecipientDepartment`, `DocumentShare.SharedAtUtc`, `DocumentActivity.DocumentActivityId`, `DocumentActivity.DocumentId`, `DocumentActivity.DocumentReferenceId`, `DocumentActivity.DocumentTitleSnapshot`, `DocumentActivity.ActorUserId`, `DocumentActivity.Action`, `DocumentActivity.OccurredAtUtc`, and `DocumentActivity.Details`) in `ContosoDashboard/Models/Document.cs`, `ContosoDashboard/Models/DocumentTag.cs`, `ContosoDashboard/Models/DocumentTask.cs`, `ContosoDashboard/Models/DocumentShare.cs`, and `ContosoDashboard/Models/DocumentActivity.cs`.
-- [ ] T013 [US1] Configure document DbSets, relationships, delete behavior, check/unique constraints, and indexes from `data-model.md` in `ContosoDashboard/Data/ApplicationDbContext.cs`.
-- [ ] T014 [US1] Add the initial document schema migration and migration instructions in `ContosoDashboard/Data/Migrations/` and `specs/001-document-upload-management/quickstart.md`.
-- [ ] T015 [US1] Implement MIME/signature allowlists, metadata validation, safe filename handling, and 25 MiB bounds in `ContosoDashboard/Services/DocumentValidationService.cs`.
-- [ ] T016 [US1] Implement upload authorization and the minimum document workflow in `ContosoDashboard/Services/DocumentService.cs`, including generated storage keys, transactional metadata persistence, rollback deletion, pending scan state, and authorization checks.
-- [ ] T017 [US1] Add the minimal durable retry worker for pending scans in `ContosoDashboard/Services/MalwareScanRetryWorker.cs`.
-- [ ] T018 [US1] Add authenticated multipart upload and document metadata endpoints in `ContosoDashboard/Endpoints/DocumentEndpoints.cs`, returning field errors, `202` for pending scans, and generic not-found responses where required.
-- [ ] T019 [US1] Add the upload page with per-file progress and outcomes, bounded `MemoryStream` copying, browser-file reference clearing, and `@key` reset in `ContosoDashboard/Pages/Documents.razor`.
-- [ ] T020 [US1] Add upload scope controls for personal, project, and task associations in `ContosoDashboard/Pages/Documents.razor`.
-- [ ] T021 [US1] Add document upload routes and authorization policies to `ContosoDashboard/Program.cs`.
-- [ ] T022 [US1] Update `ContosoDashboard/Shared/NavMenu.razor` to expose the documents page to authenticated users.
-- [ ] T023 [US1] Replace `EnsureCreated()` with migration startup behavior and document the clean training database reset in `ContosoDashboard/Program.cs` and `specs/001-document-upload-management/quickstart.md`.
+- [X] T012 [US1] Add `Document`, `DocumentTag`, `DocumentTask`, `DocumentShare`, and `DocumentActivity` entities with constraints from `data-model.md` (`Document.DocumentId`, `Document.Title`, `Document.Description`, `Document.Category`, `Document.OriginalFileName`, `Document.StorageKey`, `Document.ContentType`, `Document.DetectedContentType`, `Document.FileExtension`, `Document.SizeBytes`, `Document.UploadedByUserId`, `Document.UploadedAtUtc`, `Document.UpdatedAtUtc`, `Document.ProjectId`, `Document.ScanStatus`, `Document.ScanAttemptCount`, `Document.NextScanAttemptAtUtc`, `Document.LastScanError`, `DocumentTag.DocumentTagId`, `DocumentTag.DocumentId`, `DocumentTag.Tag`, `DocumentTask.DocumentId`, `DocumentTask.TaskId`, `DocumentShare.DocumentShareId`, `DocumentShare.DocumentId`, `DocumentShare.SharedByUserId`, `DocumentShare.RecipientUserId`, `DocumentShare.RecipientDepartment`, `DocumentShare.SharedAtUtc`, `DocumentActivity.DocumentActivityId`, `DocumentActivity.DocumentId`, `DocumentActivity.DocumentReferenceId`, `DocumentActivity.DocumentTitleSnapshot`, `DocumentActivity.ActorUserId`, `DocumentActivity.Action`, `DocumentActivity.OccurredAtUtc`, and `DocumentActivity.Details`) in `ContosoDashboard/Models/Document.cs`, `ContosoDashboard/Models/DocumentTag.cs`, `ContosoDashboard/Models/DocumentTask.cs`, `ContosoDashboard/Models/DocumentShare.cs`, and `ContosoDashboard/Models/DocumentActivity.cs`.
+- [X] T013 [US1] Configure document DbSets, relationships, delete behavior, check/unique constraints, and indexes from `data-model.md` in `ContosoDashboard/Data/ApplicationDbContext.cs`.
+- [X] T014 [US1] Add the initial document schema migration and migration instructions in `ContosoDashboard/Data/Migrations/` and `specs/001-document-upload-management/quickstart.md`.
+- [X] T015 [US1] Implement MIME/signature allowlists, metadata validation, safe filename handling, and 25 MiB bounds in `ContosoDashboard/Services/DocumentValidationService.cs`.
+- [X] T016 [US1] Implement upload authorization and the minimum document workflow in `ContosoDashboard/Services/DocumentService.cs`, including generated storage keys, transactional metadata persistence, rollback deletion, pending scan state, and authorization checks.
+- [X] T017 [US1] Add the minimal durable retry worker for pending scans in `ContosoDashboard/Services/MalwareScanRetryWorker.cs`.
+- [X] T018 [US1] Add authenticated multipart upload and document metadata endpoints in `ContosoDashboard/Endpoints/DocumentEndpoints.cs`, returning field errors, `202` for pending scans, and generic not-found responses where required.
+- [X] T019 [US1] Add the upload page with per-file progress and outcomes, bounded `MemoryStream` copying, browser-file reference clearing, and `@key` reset in `ContosoDashboard/Pages/Documents.razor`.
+- [X] T020 [US1] Add upload scope controls for personal, project, and task associations in `ContosoDashboard/Pages/Documents.razor`.
+- [X] T021 [US1] Add document upload routes and authorization policies to `ContosoDashboard/Program.cs`.
+- [X] T022 [US1] Update `ContosoDashboard/Shared/NavMenu.razor` to expose the documents page to authenticated users.
+- [X] T023 [US1] Replace `EnsureCreated()` with migration startup behavior and document the clean training database reset in `ContosoDashboard/Program.cs` and `specs/001-document-upload-management/quickstart.md`.
 
 **Checkpoint**: MVP complete - valid uploads are secure and independently testable; scanner outages remain pending and retry.
 
