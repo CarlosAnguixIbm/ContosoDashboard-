@@ -5,6 +5,19 @@
 **Status**: Draft  
 **Input**: User description: "Document upload and management feature for ContosoDashboard, sourced from StakeholderDocs/document-upload-and-management-feature.md"
 
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: How should uploads behave when malware scanning is unavailable or times out? → A: Queue them for automatic retry and keep them unavailable until scanning succeeds.
+- Q: How should the system handle an upload that fails after file storage begins? → A: Roll back the upload, remove any partial stored file, and do not expose a document record.
+- Q: How should duplicate or unsafe file names be handled? → A: Use generated storage identifiers, retain the original name only as display metadata, and allow duplicate display names.
+- Q: How should file types be validated? → A: Validate both the declared MIME type and content signature, and reject mismatches.
+- Q: What happens when a project or task is deleted after a document is associated with it? → A: Retain the document, remove the deleted association, and preserve owner and explicit-share access.
+- Q: How should denied document access be reported after deletion or permission changes? → A: Return a generic not-found response so unauthorized users cannot infer document existence.
+- Q: How should sharing behave when a recipient cannot receive a document? → A: Reject the entire share operation, leave existing shares unchanged, and provide an actionable error.
+- Q: How should large document lists and searches behave? → A: Return paginated results with a stable default order and a maximum page size of 50.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Upload and Validate Documents (Priority: P1)
@@ -22,6 +35,10 @@ An employee selects one or more work documents, provides the required metadata, 
 3. **Given** a file larger than 25 MB or with an unsupported type, **When** the employee submits it, **Then** the upload is rejected with a clear explanation and no document record is created.
 4. **Given** a file that fails malware scanning, **When** the upload is processed, **Then** the file is rejected, is not made available for access, and the employee receives a clear security-related error.
 5. **Given** a valid file with missing required metadata, **When** the employee submits it, **Then** the upload is not started and the missing fields are identified.
+6. **Given** malware scanning is unavailable or times out, **When** the upload is submitted, **Then** it is queued for automatic retry, remains unavailable, and shows a pending scan status until scanning succeeds.
+7. **Given** a file whose declared MIME type conflicts with its content signature, **When** the employee submits it, **Then** the upload is rejected without creating a document record.
+8. **Given** an upload fails after file storage begins, **When** the failure occurs, **Then** any partial stored file is removed and no document record becomes visible.
+9. **Given** files with duplicate or unsafe display names, **When** they are uploaded, **Then** each receives a generated storage identifier and both remain independently accessible.
 
 ---
 
@@ -40,6 +57,8 @@ An employee can locate documents they are permitted to access, review their meta
 3. **Given** an employee searches by title, description, tags, uploader, or project, **When** the search completes, **Then** only authorized matching documents are returned.
 4. **Given** a PDF or image the employee is authorized to access, **When** the employee chooses preview, **Then** the document opens in the browser without requiring a download.
 5. **Given** a document the employee is authorized to access, **When** the employee chooses download, **Then** the original file is delivered and the access is recorded.
+6. **Given** a document has been deleted or the current user no longer has access, **When** the user attempts preview or download, **Then** the system returns the same generic not-found response as for a nonexistent document.
+7. **Given** more than 50 matching documents, **When** the employee browses or searches, **Then** results are returned in stable pages of no more than 50 items.
 
 ---
 
@@ -58,6 +77,7 @@ A document owner or authorized project manager can keep document metadata and fi
 3. **Given** a document owner selects users or teams, **When** the owner confirms sharing, **Then** each recipient receives an in-app notification and sees the document in Shared with Me.
 4. **Given** an owner or authorized project manager requests deletion, **When** the user confirms the action, **Then** the document and its stored file are permanently removed and the deletion is recorded.
 5. **Given** a user who is neither the owner nor an authorized project manager, **When** the user attempts to edit, replace, share, or delete a document, **Then** the action is denied.
+6. **Given** a share request includes an eligible and an ineligible recipient, **When** the owner confirms sharing, **Then** the entire operation is rejected, existing shares are unchanged, and an actionable error identifies the issue.
 
 ---
 
@@ -77,6 +97,7 @@ Users can connect documents to project work, attach documents while viewing task
 4. **Given** documents uploaded by the current user, **When** the user opens the dashboard, **Then** the five most recently uploaded documents are displayed in Recent Documents.
 5. **Given** the dashboard summary, **When** document counts are displayed, **Then** the counts reflect documents available to the current user.
 6. **Given** a document is shared or added to a user's project, **When** the event occurs, **Then** the affected user receives an in-app notification.
+7. **Given** a project or task associated with a document is deleted, **When** the deletion completes, **Then** the document remains available to its owner and explicit recipients with no deleted project or task association.
 
 ---
 
@@ -98,14 +119,14 @@ Administrators can review document activity and generate aggregate reports to su
 
 ### Edge Cases
 
-- What happens when a user selects a file whose name is duplicated or contains characters that could be unsafe for storage?
-- How does the system handle an upload that fails after the file has been written but before metadata is saved?
-- How does the system handle a malware scan that times out or is unavailable?
-- What happens when a project or task is removed after a document has been associated with it?
-- How does the system handle an attempted download or preview after a document has been deleted or permissions have changed?
-- What happens when a user attempts to share a document with a recipient who has no permission to receive it?
-- How does the system handle an upload with a valid file but missing or invalid metadata?
-- How does the system behave when a document list or search exceeds the expected volume?
+- Duplicate or unsafe user-supplied file names are accepted as display metadata but never used for storage paths; generated identifiers prevent collisions.
+- An upload failure after storage begins removes any partial file and leaves no document record or visible upload result.
+- A malware scan timeout or outage queues the upload for automatic retry and keeps the document unavailable until scanning succeeds.
+- Deleting a project or task retains associated documents, removes the deleted association, and preserves owner and explicit-share access.
+- A download or preview after deletion or permission changes returns a generic not-found response to avoid revealing document existence.
+- A share request involving a recipient who cannot receive the document rejects the whole operation without changing existing shares.
+- A valid file with missing or invalid metadata is rejected before upload and identifies each invalid field.
+- Document lists and searches use paginated results with stable ordering and a maximum page size of 50.
 
 ## Requirements *(mandatory)*
 
@@ -118,7 +139,7 @@ Administrators can review document activity and generate aggregate reports to su
 - **FR-005**: The system MUST provide predefined categories for Project Documents, Team Resources, Personal Files, Reports, Presentations, and Other.
 - **FR-006**: The system MUST automatically record upload date and time, uploader, file size, and file type.
 - **FR-007**: The system MUST display upload progress and a success or error outcome for each submitted file.
-- **FR-008**: The system MUST scan every uploaded file for viruses and malware before making it available and MUST reject files that fail the scan.
+- **FR-008**: The system MUST scan every uploaded file for viruses and malware before making it available; files that fail the scan MUST be rejected, while scan outages or timeouts MUST queue the upload for automatic retry, keep it unavailable, and expose a pending scan status until scanning succeeds.
 - **FR-009**: The system MUST store uploaded files outside web-accessible locations and serve them only through authorized access paths.
 - **FR-010**: The system MUST prevent user-supplied file names and paths from being used directly to determine storage locations.
 - **FR-011**: The system MUST enforce existing role-based permissions so employees can upload personal documents and documents for assigned projects, team leads can manage their team's documents, project managers can manage documents for their projects, and administrators can audit all documents.
@@ -141,6 +162,13 @@ Administrators can review document activity and generate aggregate reports to su
 - **FR-028**: The system MUST allow administrators to generate reports for most-uploaded document types, most-active uploaders, and document access patterns.
 - **FR-029**: The system MUST preserve the existing mock authentication and authorization model while applying document permissions to all protected operations.
 - **FR-030**: The system MUST operate without cloud services or internet connectivity for core document workflows and MUST keep storage implementation replaceable for future cloud migration.
+- **FR-031**: The system MUST validate each file's declared MIME type and content signature against its accepted document type and MUST reject mismatches.
+- **FR-032**: The system MUST paginate document lists and search results with stable ordering and a maximum page size of 50.
+- **FR-033**: The system MUST retain documents when an associated project or task is deleted, remove only the deleted association, and preserve owner and explicit-share access.
+- **FR-034**: The system MUST reject an entire share operation when any selected recipient is not eligible, leave existing shares unchanged, and return an actionable error.
+- **FR-035**: The system MUST roll back an upload that fails after storage begins, remove any partial stored file, and create no visible document record.
+- **FR-036**: The system MUST store files using generated identifiers, retain user-supplied names only as display metadata, and permit duplicate display names without storage collisions.
+- **FR-037**: The system MUST return a generic not-found response for document download or preview attempts after deletion or when current permissions no longer grant access.
 
 ### Key Entities *(include if feature involves data)*
 
