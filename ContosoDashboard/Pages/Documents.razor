@@ -1,0 +1,216 @@
+@page "/documents"
+@attribute [Authorize]
+@using System.Security.Claims
+@inject DocumentService DocumentService
+
+<PageTitle>Documents - ContosoDashboard</PageTitle>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1>Documents</h1>
+            <p class="text-muted mb-0">Upload and review your documents.</p>
+        </div>
+    </div>
+
+    <section class="card mb-4" aria-labelledby="upload-heading">
+        <div class="card-body">
+            <h2 id="upload-heading" class="h4">Upload documents</h2>
+            <div class="document-upload-dropzone">
+                <label class="form-label" for="document-files">Choose one or more supported files</label>
+                <InputFile @key="_uploadKey" id="document-files" class="form-control" multiple
+                           OnChange="OnFilesSelected" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png" />
+            </div>
+
+            <div class="row g-3 mt-2">
+                <div class="col-md-6">
+                    <label class="form-label" for="document-category">Category</label>
+                    <select id="document-category" class="form-select" @bind="_category">
+                        @foreach (var category in DocumentCategories.All)
+                        {
+                            <option value="@category">@category</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="project-id">Project ID (optional)</label>
+                    <input id="project-id" class="form-control" type="number" min="1" @bind="_projectId" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="task-id">Task ID (optional)</label>
+                    <input id="task-id" class="form-control" type="number" min="1" @bind="_taskId" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="document-description">Description (optional)</label>
+                    <textarea id="document-description" class="form-control" maxlength="2000" @bind="_description"></textarea>
+                </div>
+            </div>
+
+            <button class="btn btn-primary mt-3" type="button" disabled="@(_isUploading || _selectedFiles.Count == 0)"
+                    @onclick="UploadSelectedFiles">
+                @(_isUploading ? "Uploading..." : "Upload")
+            </button>
+
+            @if (_outcomes.Count > 0)
+            {
+                <div class="mt-3" aria-live="polite">
+                    @foreach (var outcome in _outcomes)
+                    {
+                        <div class="alert @(outcome.Success ? "alert-success" : "alert-danger") py-2 mb-2">
+                            <strong>@outcome.FileName:</strong> @outcome.Message
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+
+    <section aria-labelledby="my-documents-heading">
+        <h2 id="my-documents-heading" class="h4">My Documents</h2>
+        @if (_documents is null)
+        {
+            <p>Loading documents...</p>
+        }
+        else if (_documents.Count == 0)
+        {
+            <p class="text-muted">No uploaded documents are available yet.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-striped document-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Title</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Upload date</th>
+                            <th scope="col">Size</th>
+                            <th scope="col">Project</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var document in _documents)
+                        {
+                            <tr>
+                                <td>@document.Title</td>
+                                <td>@document.Category</td>
+                                <td>@document.UploadedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@FormatSize(document.SizeBytes)</td>
+                                <td>@(document.ProjectName ?? "Personal")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private IReadOnlyList<DocumentListItem>? _documents;
+    private readonly List<IBrowserFile> _selectedFiles = [];
+    private readonly List<UploadOutcome> _outcomes = [];
+    private string _category = DocumentCategories.All[0];
+    private string? _description;
+    private int? _projectId;
+    private int? _taskId;
+    private bool _isUploading;
+    private int _uploadKey;
+    private ClaimsPrincipal? _user;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateTask;
+        _user = authState.User;
+        _documents = await DocumentService.GetMyDocumentsAsync(_user, CancellationToken.None);
+    }
+
+    private void OnFilesSelected(InputFileChangeEventArgs args)
+    {
+        _selectedFiles.Clear();
+        _outcomes.Clear();
+        _selectedFiles.AddRange(args.GetMultipleFiles(20));
+    }
+
+    private async Task UploadSelectedFiles()
+    {
+        if (_user is null)
+        {
+            return;
+        }
+
+        _isUploading = true;
+        _outcomes.Clear();
+        foreach (var file in _selectedFiles.ToArray())
+        {
+            try
+            {
+                await using var buffer = new MemoryStream();
+                await using var source = file.OpenReadStream(DocumentValidationService.MaximumFileSizeBytes);
+                await source.CopyToAsync(buffer);
+                buffer.Position = 0;
+
+                var title = Path.GetFileNameWithoutExtension(file.Name);
+                var request = new DocumentUploadRequest
+                {
+                    Title = title,
+                    Description = _description,
+                    Category = _category,
+                    ProjectId = _projectId,
+                    TaskId = _taskId,
+                    Content = buffer,
+                    OriginalFileName = file.Name,
+                    DeclaredContentType = file.ContentType,
+                    SizeBytes = file.Size
+                };
+
+                var result = await DocumentService.UploadAsync(_user, request, CancellationToken.None);
+                if (result.Errors is not null)
+                {
+                    var message = string.Join(" ", result.Errors.SelectMany(error => error.Value));
+                    _outcomes.Add(new UploadOutcome(file.Name, false, message));
+                }
+                else
+                {
+                    var message = result.ScanStatus == DocumentScanStatus.Passed
+                        ? "Upload complete."
+                        : "Upload accepted; malware scan is pending.";
+                    _outcomes.Add(new UploadOutcome(file.Name, true, message));
+                }
+            }
+            catch (IOException)
+            {
+                _outcomes.Add(new UploadOutcome(file.Name, false, "The file exceeds the 25 MiB limit."));
+            }
+            catch (Exception)
+            {
+                _outcomes.Add(new UploadOutcome(file.Name, false, "The upload could not be completed."));
+            }
+        }
+
+        _selectedFiles.Clear();
+        _uploadKey++;
+        _isUploading = false;
+        _documents = await DocumentService.GetMyDocumentsAsync(_user, CancellationToken.None);
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return $"{bytes} B";
+        }
+
+        if (bytes < 1024 * 1024)
+        {
+            return $"{bytes / 1024d:0.#} KiB";
+        }
+
+        return $"{bytes / (1024d * 1024):0.#} MiB";
+    }
+
+    private sealed record UploadOutcome(string FileName, bool Success, string Message);
+}

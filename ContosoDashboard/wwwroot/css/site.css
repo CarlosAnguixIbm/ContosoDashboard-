@@ -164,3 +164,32 @@ main {
 .content {
     padding-top: 1.1rem;
 }
+
+.document-upload-dropzone {
+    border: 2px dashed #6c757d;
+    border-radius: .5rem;
+    padding: 1rem;
+}
+
+.document-status {
+    display: inline-block;
+    min-width: 7rem;
+}
+
+.document-feedback {
+    min-height: 1.5rem;
+}
+
+.document-table {
+    vertical-align: middle;
+}
+
+.document-table td,
+.document-table th {
+    overflow-wrap: anywhere;
+}
+
+:focus-visible {
+    outline: 3px solid #ffbf47;
+    outline-offset: 2px;
+}
