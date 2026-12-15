@@ -1,0 +1,505 @@
+openapi: 3.0.3
+info:
+  title: ContosoDashboard Document API
+  version: 1.0.0
+  description: Authenticated document-management contracts for the Blazor Server application.
+paths:
+  /api/documents:
+    post:
+      summary: Upload one document
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, category, file]
+              properties:
+                title:
+                  type: string
+                  maxLength: 255
+                description:
+                  type: string
+                  maxLength: 2000
+                category:
+                  $ref: '#/components/schemas/DocumentCategory'
+                projectId:
+                  type: integer
+                  nullable: true
+                taskId:
+                  type: integer
+                  nullable: true
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 100
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Accepted for scanning; document is not yet accessible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadAcceptance'
+        '400':
+          description: Validation error with field-level messages
+        '403':
+          description: User is not allowed to upload in this scope
+        '413':
+          description: File exceeds 25 MiB
+    get:
+      summary: List or search accessible documents
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - name: query
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/DocumentCategory'
+        - name: projectId
+          in: query
+          schema:
+            type: integer
+        - name: fromUtc
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: toUtc
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [title, uploadedAt, category, size]
+        - name: descending
+          in: query
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Paginated accessible documents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPage'
+  /api/documents/{documentId}:
+    parameters:
+      - $ref: '#/components/parameters/documentId'
+    get:
+      summary: Get accessible document metadata
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Document metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '404':
+          description: Missing or inaccessible document
+    patch:
+      summary: Edit document metadata
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentEdit'
+      responses:
+        '204':
+          description: Metadata updated
+        '400':
+          description: Validation error
+        '404':
+          description: Missing or inaccessible document
+    delete:
+      summary: Permanently delete a document
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Document and stored file deleted
+        '404':
+          description: Missing or inaccessible document
+  /api/documents/{documentId}/file:
+    put:
+      summary: Replace the active file
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/documentId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Replacement accepted for scanning
+        '400':
+          description: Validation error
+        '404':
+          description: Missing or inaccessible document
+  /api/documents/{documentId}/preview:
+    get:
+      summary: Preview a PDF or image
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/documentId'
+      responses:
+        '200':
+          description: Inline document stream
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Missing, inaccessible, unsupported, or unavailable document
+  /api/documents/{documentId}/download:
+    get:
+      summary: Download a document
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/documentId'
+      responses:
+        '200':
+          description: Attachment stream
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Missing, inaccessible, or unavailable document
+  /api/documents/{documentId}/shares:
+    post:
+      summary: Atomically share a document with users or departments
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/documentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareRequest'
+      responses:
+        '204':
+          description: All shares created and notifications queued
+        '400':
+          description: One or more recipients are not eligible; no shares changed
+        '404':
+          description: Missing or inaccessible document
+    delete:
+      summary: Remove a share
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/documentId'
+        - name: shareId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Share removed
+        '404':
+          description: Missing, inaccessible, or unknown share
+  /api/documents/shared-with-me:
+    get:
+      summary: List documents explicitly shared with the current user
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+      responses:
+        '200':
+          description: Paginated shared documents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPage'
+  /api/projects/{projectId}/documents:
+    get:
+      summary: List documents associated with an accessible project
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+      responses:
+        '200':
+          description: Paginated project documents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPage'
+        '404':
+          description: Missing or inaccessible project
+  /api/tasks/{taskId}/documents:
+    get:
+      summary: List documents associated with an accessible task
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+      responses:
+        '200':
+          description: Accessible task documents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPage'
+        '404':
+          description: Missing or inaccessible task
+    post:
+      summary: Attach an existing accessible document to a task
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documentId]
+              properties:
+                documentId:
+                  type: integer
+      responses:
+        '204':
+          description: Document attached to the task
+        '400':
+          description: Document cannot be attached to this task
+        '404':
+          description: Missing or inaccessible task or document
+  /api/admin/document-activities:
+    get:
+      summary: List document activity for administrators
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - name: action
+          in: query
+          schema:
+            type: string
+            enum: [Uploaded, Downloaded, Previewed, Edited, Replaced, Deleted, Shared, ShareRemoved]
+      responses:
+        '200':
+          description: Paginated activity
+        '403':
+          description: Administrator role required
+  /api/admin/document-reports:
+    get:
+      summary: Generate document usage reports for administrators
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: fromUtc
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: toUtc
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Most-uploaded types, active uploaders, and access patterns
+        '400':
+          description: Invalid reporting range
+        '403':
+          description: Administrator role required
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: .AspNetCore.Cookies
+  parameters:
+    documentId:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: integer
+    page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    pageSize:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 25
+  schemas:
+    DocumentCategory:
+      type: string
+      enum:
+        - Project Documents
+        - Team Resources
+        - Personal Files
+        - Reports
+        - Presentations
+        - Other
+    UploadAcceptance:
+      type: object
+      required: [documentId, scanStatus]
+      properties:
+        documentId:
+          type: integer
+        scanStatus:
+          type: string
+          enum: [PendingScan, Scanning]
+    Document:
+      type: object
+      required: [documentId, title, category, originalFileName, contentType, sizeBytes, uploadedAtUtc, scanStatus]
+      properties:
+        documentId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        category:
+          $ref: '#/components/schemas/DocumentCategory'
+        originalFileName:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        uploadedAtUtc:
+          type: string
+          format: date-time
+        projectId:
+          type: integer
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+        scanStatus:
+          type: string
+          enum: [PendingScan, Scanning, Passed]
+    DocumentPage:
+      type: object
+      required: [items, page, pageSize, totalCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+          maximum: 50
+        totalCount:
+          type: integer
+    DocumentEdit:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 2000
+          nullable: true
+        category:
+          $ref: '#/components/schemas/DocumentCategory'
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+    ShareRequest:
+      type: object
+      required: [recipients]
+      properties:
+        recipients:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ShareRecipient'
+    ShareRecipient:
+      type: object
+      properties:
+        userId:
+          type: integer
+        department:
+          type: string
+          maxLength: 100
