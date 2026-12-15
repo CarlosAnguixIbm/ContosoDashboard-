@@ -135,3 +135,132 @@ function Test-DirHasFiles {
     }
 }
 
+function Resolve-Template {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$TemplateName,
+        [Parameter(Mandatory = $true)]
+        [string]$RepoRoot
+    )
+
+    if ($TemplateName -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') {
+        return $null
+    }
+
+    $candidates = @(
+        (Join-Path $RepoRoot ".specify/templates/overrides/$TemplateName.md"),
+        (Join-Path $RepoRoot ".specify/templates/$TemplateName.md")
+    )
+
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            return (Resolve-Path -LiteralPath $candidate).Path
+        }
+    }
+
+    return $null
+}
+
+function Resolve-TemplateContent {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$TemplateName,
+        [Parameter(Mandatory = $true)]
+        [string]$RepoRoot
+    )
+
+    $templatePath = Resolve-Template -TemplateName $TemplateName -RepoRoot $RepoRoot
+    if (-not $templatePath) {
+        return $null
+    }
+
+    return Get-Content -LiteralPath $templatePath -Raw
+}
+
+function ConvertTo-AsciiJson {
+    param(
+        [Parameter(Mandatory = $true, ValueFromPipeline = $true)]
+        [object]$InputObject
+    )
+
+    begin {
+        $objects = @()
+    }
+
+    process {
+        $objects += $InputObject
+    }
+
+    end {
+        $value = if ($objects.Count -eq 1) { $objects[0] } else { $objects }
+        ConvertTo-JsonValue -Value $value
+    }
+}
+
+function ConvertTo-JsonValue {
+    param([AllowNull()][object]$Value)
+
+    if ($null -eq $Value) {
+        return 'null'
+    }
+
+    if ($Value -is [bool]) {
+        return if ($Value) { 'true' } else { 'false' }
+    }
+
+    if ($Value -is [string]) {
+        $builder = New-Object System.Text.StringBuilder
+        [void]$builder.Append('"')
+        foreach ($character in $Value.ToCharArray()) {
+            $codePoint = [int][char]$character
+            switch ($character) {
+                '"' { [void]$builder.Append('\"') }
+                '\' { [void]$builder.Append('\\') }
+                "`b" { [void]$builder.Append('\b') }
+                "`f" { [void]$builder.Append('\f') }
+                "`n" { [void]$builder.Append('\n') }
+                "`r" { [void]$builder.Append('\r') }
+                "`t" { [void]$builder.Append('\t') }
+                default {
+                    if ($codePoint -lt 32 -or $codePoint -gt 127) {
+                        [void]$builder.AppendFormat('\u{0:X4}', $codePoint)
+                    } else {
+                        [void]$builder.Append($character)
+                    }
+                }
+            }
+        }
+        [void]$builder.Append('"')
+        return $builder.ToString()
+    }
+
+    if ($Value -is [System.Collections.IDictionary]) {
+        $properties = @(
+            foreach ($key in $Value.Keys) {
+                "$(ConvertTo-JsonValue -Value ([string]$key)):$(ConvertTo-JsonValue -Value $Value[$key])"
+            }
+        )
+        return '{' + ($properties -join ',') + '}'
+    }
+
+    if ($Value -is [System.Collections.IEnumerable] -and $Value -isnot [System.Collections.IDictionary]) {
+        $items = @(
+            foreach ($item in $Value) {
+                ConvertTo-JsonValue -Value $item
+            }
+        )
+        return '[' + ($items -join ',') + ']'
+    }
+
+    $properties = @(
+        foreach ($property in $Value.PSObject.Properties) {
+            "$(ConvertTo-JsonValue -Value $property.Name):$(ConvertTo-JsonValue -Value $property.Value)"
+        }
+    )
+    if ($properties.Count -gt 0) {
+        return '{' + ($properties -join ',') + '}'
+    }
+
+    return ConvertTo-JsonValue -Value ([string]$Value)
+}
+
